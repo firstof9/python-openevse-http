@@ -1,4 +1,4 @@
 -r requirements.txt
-prek==0.5.12
+prek==0.6.0
 ruff==0.17.6
 mypy==2.4.1
