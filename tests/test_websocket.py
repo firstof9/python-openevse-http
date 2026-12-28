@@ -2,6 +2,7 @@
 
 import asyncio
 import datetime
+import warnings
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
@@ -183,15 +184,17 @@ async def test_websocket_auth(ws_client_auth):
     with (
         patch("aiohttp.ClientSession.ws_connect", return_value=mock_ws) as mock_connect,
         patch("asyncio.sleep", return_value=None),
+        warnings.catch_warnings(record=True) as caught,
     ):
+        warnings.simplefilter("always")
         await ws_client_auth.running()
 
-        # Verify BasicAuth was created and passed
+        # aiohttp 3.14 deprecates BasicAuth and the auth argument
+        assert not [w for w in caught if issubclass(w.category, DeprecationWarning)]
         call_args = mock_connect.call_args
-        assert "auth" in call_args.kwargs
-        assert isinstance(call_args.kwargs["auth"], aiohttp.BasicAuth)
-        assert call_args.kwargs["auth"].login == "test"
-        assert call_args.kwargs["auth"].password == "pw"
+        assert "auth" not in call_args.kwargs
+        # base64 of "test:pw"
+        assert call_args.kwargs["headers"] == {"Authorization": "Basic dGVzdDpwdw=="}
 
 
 @pytest.mark.asyncio

@@ -15,6 +15,7 @@ from .const import (
     ERROR_SESSION_LOOP_MISMATCH,
     ERROR_SESSION_REQUIRED,
 )
+from .utils import basic_auth_header
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,18 +128,15 @@ class OpenEVSEWebsocket:
         """Open a persistent websocket connection and act on events."""
         await self._ensure_session()
         await self._set_state(STATE_STARTING)
-        auth = None
-
-        if self._user and self._password:
-            auth = aiohttp.BasicAuth(self._user, self._password)
 
         try:
             # Narrow type for mypy since _ensure_session sets self.session
             assert self.session is not None
-            ws_kwargs: dict[str, Any] = {
-                "heartbeat": 15,
-                "auth": auth,
-            }
+            ws_kwargs: dict[str, Any] = {"heartbeat": 15}
+            if self._user and self._password:
+                ws_kwargs["headers"] = {
+                    "Authorization": basic_auth_header(self._user, self._password)
+                }
             if self.uri.startswith("wss://") and not self.ssl_verify:
                 ws_kwargs["ssl"] = False
 
