@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import warnings
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import aiohttp
@@ -1065,10 +1066,16 @@ async def test_main_auth_instantiation():
 
     charger = OpenEVSE(SERVER_URL, user="user", pwd=DUMMY_PWD, session=mock_session)
 
-    with patch("aiohttp.BasicAuth") as mock_basic_auth:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         await charger.update()
 
-        mock_basic_auth.assert_called_with("user", DUMMY_PWD)
+    # aiohttp 3.14 deprecates BasicAuth and the auth argument
+    assert not [w for w in caught if issubclass(w.category, DeprecationWarning)]
+    kwargs = mock_session.get.call_args.kwargs
+    assert "auth" not in kwargs
+    # base64 of "user:fakepassword"
+    assert kwargs["headers"]["Authorization"] == "Basic dXNlcjpmYWtlcGFzc3dvcmQ="
 
 
 async def test_main_sync_callback(charger_factory):

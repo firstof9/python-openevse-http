@@ -36,7 +36,7 @@ from .exceptions import (
 from .managers import ManagersMixin
 from .properties import PropertiesMixin
 from .sensors import SensorsMixin
-from .utils import get_awesome_version
+from .utils import basic_auth_header, get_awesome_version
 from .websocket import (
     SIGNAL_CONNECTION_STATE,
     STATE_CONNECTED,
@@ -120,17 +120,19 @@ class OpenEVSE(CommandsMixin, ManagersMixin, SensorsMixin, PropertiesMixin):
         headers: dict[str, str] | None = None,
     ) -> Mapping[str, Any] | list[Any] | str | bool:
         """Return result of processed HTTP request."""
-        auth = None
         allowed_methods = ["get", "post", "put", "delete", "patch", "head", "options"]
         if method not in allowed_methods:
             raise MissingMethod
 
         if self._user and self._pwd:
-            auth = aiohttp.BasicAuth(self._user, self._pwd)
+            headers = {
+                "Authorization": basic_auth_header(self._user, self._pwd),
+                **(headers or {}),
+            }
 
         session = self._get_session()
         return await self._process_request_with_session(
-            session, url, method, data, rapi, auth, headers
+            session, url, method, data, rapi, headers
         )
 
     def _normalize_response(self, response: Any) -> dict[str, Any] | list[Any]:
@@ -147,7 +149,6 @@ class OpenEVSE(CommandsMixin, ManagersMixin, SensorsMixin, PropertiesMixin):
         method: str,
         data: Any,
         rapi: Any,
-        auth: Any,
         headers: dict[str, str] | None = None,
     ) -> Mapping[str, Any] | list[Any] | str | bool:
         """Process a request with a given session."""
@@ -170,7 +171,6 @@ class OpenEVSE(CommandsMixin, ManagersMixin, SensorsMixin, PropertiesMixin):
                 req_headers.update(headers)
             kwargs: dict[str, Any] = {
                 "data": rapi,
-                "auth": auth,
                 "headers": req_headers,
             }
             if data is not None:

@@ -1,11 +1,22 @@
 """Utility functions for python-openevse-http."""
 
+import base64
 import logging
 import re
 
 from awesomeversion import AwesomeVersion
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def basic_auth_header(user: str, password: str) -> str:
+    """Return the value of an HTTP Basic Authorization header.
+
+    aiohttp 3.14 deprecates aiohttp.BasicAuth and the auth argument, so the
+    header is built here instead, which also works on older aiohttp releases.
+    """
+    credentials = f"{user}:{password}".encode()
+    return "Basic " + base64.b64encode(credentials).decode("ascii")
 
 
 def normalize_version(version: str) -> str:
